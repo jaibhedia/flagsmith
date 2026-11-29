@@ -5,7 +5,8 @@ import pLimit from 'p-limit';
 import pc from 'picocolors';
 import { chromium, devices, type Browser } from 'playwright';
 import type { Variant } from '../web/copy';
-import { decide, FatalError, llmModel, type Decision, type Row } from './decide';
+import { decide, type Decision, type Row } from './decide';
+import { FatalError, llmLabel, llmModel, llmRpm } from './llm';
 import { logLabel, makePersonas, type Device, type Persona } from './personas';
 
 config({ quiet: true });
@@ -216,18 +217,19 @@ async function main() {
 
   console.log(
     pc.bold('GhostTraffic') +
-      pc.dim(` run ${opts.runId} · ${todo.length} personas · seed ${opts.seed} · ${llmModel()} · `) +
+      pc.dim(` run ${opts.runId} · ${todo.length} personas · seed ${opts.seed} · ${llmLabel()} · `) +
       (opts.dry ? pc.yellow('dry run, Flagsmith not involved') : pc.green('live on Flagsmith')) +
       (done.size ? pc.dim(` · resuming, ${done.size} already done`) : ''),
   );
   if (!todo.length) return console.log('Nothing left to do.');
+  if (llmRpm()) console.log(pc.dim(`Paced at ${llmRpm()} decisions a minute: about ${Math.ceil(todo.length / llmRpm())} min.`));
 
   // Check the page and the model before anyone is exposed to the experiment.
   await fetch(opts.baseUrl).catch(() => {
     throw new FatalError(`Nothing is answering at ${opts.baseUrl}. Start the page first, in another terminal: npm run dev`);
   });
   const reply = await decide(todo[0]!, 'This page is loading.').catch((e) => {
-    throw e instanceof FatalError ? e : new FatalError(`Claude API is not answering: ${messageOf(e)}`);
+    throw e instanceof FatalError ? e : new FatalError(`The AI is not answering: ${messageOf(e)}`);
   });
   if (!reply) throw new FatalError(`${llmModel()} is reachable but did not return usable JSON.`);
 

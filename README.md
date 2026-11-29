@@ -76,7 +76,7 @@ The SDK is designed never to break a page, so it skips and drops events silently
 
 ## Run it yourself
 
-You need Node 20.19+ (or 22.12+), a Flagsmith Cloud account and an Anthropic API key.
+You need Node 20.19+ (or 22.12+), a Flagsmith Cloud account and one AI key. [Gemini](https://aistudio.google.com/apikey) and [Mistral](https://console.mistral.ai/api-keys) have free ones; Anthropic works too.
 
 ```bash
 npm install
@@ -96,7 +96,7 @@ cp .env.example .env
 
 ```
 VITE_FLAGSMITH_ENV_KEY=   # client-side environment key
-ANTHROPIC_API_KEY=
+GEMINI_API_KEY=           # or MISTRAL_API_KEY, or ANTHROPIC_API_KEY
 ```
 
 **3. Run**
@@ -135,7 +135,8 @@ Flagsmith's totals include the 5 smoke personas, which the local report does not
 | --- | --- |
 | [index.html](index.html), [src/web/](src/web/) | The landing page, its two versions of copy, and the Flagsmith calls |
 | [src/runner/personas.ts](src/runner/personas.ts) | Seeded persona generator |
-| [src/runner/decide.ts](src/runner/decide.ts) | The blind LLM decision. `complete()` is the only function that knows the provider. |
+| [src/runner/decide.ts](src/runner/decide.ts) | The blind decision: prompt, validation, one retry |
+| [src/runner/llm.ts](src/runner/llm.ts) | Gemini, Mistral, Anthropic or any OpenAI-compatible API, paced to free-tier limits |
 | [src/runner/run.ts](src/runner/run.ts) | Playwright loop, live log, delivery checks, resume |
 | [src/runner/report.ts](src/runner/report.ts) | Wilson intervals, z-test, segments, reason themes |
 | [src/runner/ship.ts](src/runner/ship.ts) | Approval-gated rollout |

@@ -3,7 +3,8 @@ import { parseArgs } from 'node:util';
 import { config } from 'dotenv';
 import pc from 'picocolors';
 import type { Variant } from '../web/copy';
-import { ACTIONS, complete, FatalError, parseJson, type Action, type Row } from './decide';
+import { ACTIONS, type Action, type Row } from './decide';
+import { complete, FatalError, parseJson } from './llm';
 import { CRYPTO_LEVELS, cryptoPhrase } from './personas';
 
 config({ quiet: true });
