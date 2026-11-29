@@ -1,0 +1,207 @@
+/*
+ * An arcade cabinet, top to bottom: lit marquee, screen, control deck.
+ * Watermelon palette (flesh, rind, seed) because the game is about slicing fruit.
+ * No text-transform anywhere: the runner reads innerText, which would pick up the casing.
+ */
+:root {
+  --cabinet: #170f33;
+  --screen: #0c0720;
+  --bezel: #43307f;
+  --marquee: #ffd447;
+  --flesh: #ff3b5c;
+  --flesh-side: #a3123a;
+  --rind: #4fe08a;
+  --text: #f6f1ff;
+  --soft: #c3b6ea;
+  --display: 'Avenir Next Condensed', 'sans-serif-condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  --body: 'Avenir Next', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--cabinet);
+  color: var(--text);
+  font: 1.0625rem/1.5 var(--body);
+}
+
+.cabinet {
+  flex: 1;
+  width: 100%;
+  max-width: 62rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Marquee: the lit sign, with the logo cut by one blade stroke. */
+.marquee {
+  background: var(--marquee);
+  color: var(--cabinet);
+  padding: 0.6rem 0 0.7rem;
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 0 100%);
+}
+
+.logo {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+  font: italic 800 clamp(2rem, 9vw, 3.1rem) / 1.15 var(--display);
+  letter-spacing: -0.01em;
+}
+
+.logo span {
+  position: relative;
+  display: inline-block;
+}
+
+.logo span::after {
+  content: '';
+  position: absolute;
+  inset: 44% -0.5rem auto;
+  height: 4px;
+  background: var(--marquee);
+  transform: rotate(-5deg);
+}
+
+main {
+  flex: 1;
+  display: grid;
+  gap: 1.75rem;
+  align-content: start;
+  padding: 1.25rem;
+}
+
+/* Screen: space is reserved so the served copy never shifts the layout. */
+.screen {
+  min-height: 17rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1.75rem 1.5rem;
+  border: 6px solid var(--bezel);
+  border-radius: 22px 22px 34px 34px / 22px 22px 14px 14px;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, rgb(255 255 255 / 2.2%) 3px 4px), var(--screen);
+}
+
+h1 {
+  font: 800 clamp(2.15rem, 10vw, 3.9rem) / 1.02 var(--display);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+#subheadline {
+  color: var(--soft);
+  font-size: 1.15rem;
+  max-width: 34ch;
+}
+
+/* Control deck: one real arcade push-button. */
+.deck {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1.6rem;
+}
+
+#play {
+  width: min(100%, 19rem);
+  padding: 1.3rem 1rem 1.4rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--flesh);
+  color: #fff;
+  font: 800 1.75rem/1 var(--display);
+  cursor: pointer;
+  box-shadow: 0 10px 0 var(--flesh-side), 0 10px 0 6px var(--bezel), inset 0 5px 0 rgb(255 255 255 / 28%);
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+}
+
+#play:active {
+  transform: translateY(8px);
+  box-shadow: 0 2px 0 var(--flesh-side), 0 2px 0 6px var(--bezel), inset 0 5px 0 rgb(255 255 255 / 18%);
+}
+
+#prizes {
+  color: var(--marquee);
+  font-weight: 600;
+  text-underline-offset: 0.25em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--rind);
+  outline-offset: 10px;
+  border-radius: 6px;
+}
+
+#play:focus-visible {
+  border-radius: 999px;
+}
+
+#status {
+  min-height: 1.5em;
+  margin: -0.75rem 0;
+  color: var(--rind);
+  font-weight: 600;
+}
+
+.features {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.features li {
+  padding-left: 1.6rem;
+  position: relative;
+}
+
+.features li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.42em;
+  width: 0.95em;
+  height: 0.48em;
+  border-radius: 0 0 1em 1em;
+  background: var(--flesh);
+  border-bottom: 3px solid var(--rind);
+}
+
+footer {
+  padding: 1.25rem;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+
+@media (min-width: 52rem) {
+  main {
+    grid-template-columns: 1.45fr 1fr;
+    padding: 2rem 1.25rem;
+  }
+
+  .screen {
+    min-height: 23rem;
+    padding: 2.5rem;
+  }
+
+  .features {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #play {
+    transition: none;
+  }
+}

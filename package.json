@@ -1,0 +1,33 @@
+{
+  "name": "ghosttraffic",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A/B test a landing page with 400 AI personas when you don't have traffic yet. Runs as a real Flagsmith Experiment.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "pilot": "tsx src/runner/run.ts --dry --n 20",
+    "smoke": "tsx src/runner/run.ts --n 5 --seed 7",
+    "full": "tsx src/runner/run.ts --n 400",
+    "report": "tsx src/runner/report.ts",
+    "ship": "tsx src/runner/ship.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@flagsmith/flagsmith": "^12.4.0",
+    "dotenv": "^18.0.10",
+    "p-limit": "^7.3.3",
+    "picocolors": "^1.1.1",
+    "playwright": "^1.65.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}
