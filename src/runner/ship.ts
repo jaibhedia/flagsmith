@@ -9,6 +9,9 @@ config({ quiet: true });
 
 const FLAG = 'hero_copy';
 const VARIATION = 'no_wallet';
+const PRIMARY = 'play_clicked';
+/** Pre-registered rule: Flagsmith gives the variation at least this chance to beat the control. */
+const RULE = 0.95;
 const PROBES = 20;
 
 const stopWith = (message: string): never => {
@@ -62,38 +65,121 @@ function cli(): [string, string[]] {
   return ['npx', ['--yes', '@flagsmith/cli@2']];
 }
 
+interface Verdict {
+  chance: number;
+  lift: number;
+  low: number;
+  high: number;
+  control: { n: number; plays: number };
+  variation: { n: number; plays: number };
+}
+
+/**
+ * Flagsmith's own result on the primary metric, read through the CLI.
+ * Null while Flagsmith is still processing. Throws if it can't be read, so a failure is never mistaken for "no winner".
+ */
+function flagsmithVerdict(envKey: string): Verdict | null {
+  const [command, prefix] = cli();
+  const get = <T>(path: string): T => {
+    const run = spawnSync(command, [...prefix, 'api', `api/v1/environments/${envKey}/${path}`], { encoding: 'utf8', timeout: 120_000 });
+    const text = run.stdout ?? '';
+    const start = text.indexOf('{');
+    if (start < 0) {
+      const why = (run.stderr || text || run.error?.message || 'no output').trim().slice(0, 200);
+      throw new Error(`Could not read Flagsmith's results (${why}).\nCheck that the Flagsmith CLI is logged in: npx @flagsmith/cli@2 login. Nothing was changed.`);
+    }
+    return JSON.parse(text.slice(start)) as T;
+  };
+  interface Experiment {
+    id: number;
+    feature: { name: string };
+    metrics: { metric: number; metric_name: string }[];
+  }
+  interface Results {
+    results: {
+      payload: {
+        metrics: {
+          metric_id: number;
+          variants: Record<string, { n: number; sum: number }>;
+          inference: Record<string, { lift: number; ci_low: number; ci_high: number; chance_to_win: number } | null>;
+        }[];
+      } | null;
+    };
+  }
+  const experiments = get<{ results: Experiment[] }>('experiments/').results;
+  const experiment = experiments.filter((e) => e.feature.name === FLAG).sort((x, y) => y.id - x.id)[0];
+  const metricId = experiment?.metrics.find((m) => m.metric_name === PRIMARY)?.metric;
+  if (!experiment || metricId === undefined) throw new Error(`Flagsmith has no experiment on ${FLAG} with the metric ${PRIMARY}.`);
+  const metric = get<Results>(`experiments/${experiment.id}/results/`).results.payload?.metrics.find((m) => m.metric_id === metricId);
+  const inference = metric?.inference[VARIATION];
+  const arm = (key: string) => ({ n: metric?.variants[key]?.n ?? 0, plays: metric?.variants[key]?.sum ?? 0 });
+  if (!inference) return null;
+  return {
+    chance: inference.chance_to_win,
+    lift: inference.lift,
+    low: inference.ci_low,
+    high: inference.ci_high,
+    control: arm('control'),
+    variation: arm(VARIATION),
+  };
+}
+
 async function main() {
   const r = latestReport();
   const envKey = process.env.VITE_FLAGSMITH_ENV_KEY?.trim() || stopWith('VITE_FLAGSMITH_ENV_KEY is missing from .env.');
   const now = await whatVisitorsGet(envKey).catch((e: Error) => stopWith(e.message));
 
+  // The pre-registered rule goes by Flagsmith. The local z-test decides only while Flagsmith is still processing.
+  let verdict: Verdict | null;
+  try {
+    verdict = flagsmithVerdict(envKey);
+  } catch (e) {
+    return stopWith((e as Error).message);
+  }
+  const rateOf = (arm: { n: number; plays: number }) => (arm.n ? arm.plays / arm.n : 0);
+  const winner = verdict
+    ? verdict.chance >= RULE && rateOf(verdict.variation) > rateOf(verdict.control)
+      ? VARIATION
+      : 'win_crypto'
+    : r.winner;
+
   const pct = (v: number) => `${(100 * v).toFixed(1)}%`;
+  const signed = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}%`;
   const { win_crypto: a, no_wallet: b } = r.rates;
   console.log(
     [
-      pc.bold(`Recommendation: ${r.winner === VARIATION ? 'roll out' : 'keep'} ${r.winner}`) +
+      pc.bold(`Recommendation: ${winner === VARIATION ? 'roll out' : 'keep'} ${winner}`) +
         pc.dim(`  (run ${r.runId}, ${r.valid} AI personas, ${r.skipped} skipped)`),
+      verdict
+        ? `  Flagsmith: ${pct(verdict.chance)} chance that no_wallet beats win_crypto. Rule: at least ${pct(RULE)} → ${verdict.chance >= RULE ? 'met' : 'not met'}\n` +
+          `    ${verdict.variation.plays}/${verdict.variation.n} vs ${verdict.control.plays}/${verdict.control.n} plays, lift ${signed(100 * verdict.lift)} (95% interval ${signed(100 * verdict.low)} to ${signed(100 * verdict.high)})`
+        : '  Flagsmith: still processing, so the local z-test decides.',
       `  Play rate A win_crypto  ${pct(a.rate)}  (${a.plays}/${a.n}, 95% CI ${pct(a.low)} to ${pct(a.high)})`,
       `  Play rate B no_wallet   ${pct(b.rate)}  (${b.plays}/${b.n}, 95% CI ${pct(b.low)} to ${pct(b.high)})`,
       `  Difference ${r.liftPoints >= 0 ? '+' : '−'}${Math.abs(r.liftPoints).toFixed(1)} points, z-test p ${r.p < 0.001 ? '< 0.001' : `= ${r.p.toFixed(3)}`}: ${r.significant ? 'significant' : 'not significant'}`,
-      r.topReason ? `  Main reason people played it: ${r.topReason}` : '  Reasons: see the report',
+      winner === r.winner && r.topReason ? `  Main reason people played it: ${r.topReason}` : '  Reasons: see the report',
       `  Being served now: ${list(now.counts)}`,
-      pc.dim('  AI personas are not real players. Check that Flagsmith’s own results agree before answering.'),
-    ].join('\n'),
+      verdict && (winner === VARIATION) !== (r.winner === VARIATION)
+        ? pc.yellow('  Note: the local z-test disagrees. The pre-registered rule goes by Flagsmith.')
+        : '',
+      pc.dim('  AI personas are not real players.'),
+    ]
+      .filter(Boolean)
+      .join('\n'),
   );
 
   if (now.experimentRunning) {
     stopWith(`\nThe experiment on ${FLAG} is still running, so the flag is locked.\nEnd it in the Flagsmith dashboard, then run "npm run ship" again. Nothing was changed.`);
   }
-  if (now.counts.get(r.winner) === PROBES) {
-    console.log(pc.green(`\nEvery new visitor already gets ${r.winner}. Nothing to change.`));
+  if (now.counts.get(winner) === PROBES) {
+    console.log(pc.green(`\nEvery new visitor already gets ${winner}. Nothing to change.`));
     return;
   }
   // The approval has to come from a person at a keyboard: piping "y" in, or an agent running this, is refused.
   if (!process.stdin.isTTY) stopWith('\nThis needs a person to answer in a terminal. Nothing was changed.');
 
   const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await rl.question(`\nRoll out ${r.winner} to 100%? (y/N) `);
+  const answer = await rl.question(`\nRoll out ${winner} to 100%? (y/N) `);
   rl.close();
   if (answer.trim().toLowerCase() !== 'y') {
     console.log('Nothing was changed.');
@@ -101,7 +187,7 @@ async function main() {
   }
 
   const [command, prefix] = cli();
-  const weight = r.winner === VARIATION ? 100 : 0;
+  const weight = winner === VARIATION ? 100 : 0;
   const args = ['flag', 'update', FLAG, '--weight', `${VARIATION}=${weight}`, '--environment', envKey];
   console.log(pc.dim(`$ flagsmith ${args.slice(0, -1).join(' ')} <environment key>`));
   spawnSync(command, [...prefix, ...args], { stdio: 'inherit' });
@@ -109,8 +195,8 @@ async function main() {
   // The npm build of the CLI exits 0 even when it fails, so believe the flag and not the exit code.
   for (let tries = 0; tries < 20; tries++) {
     const { counts } = await whatVisitorsGet(envKey);
-    if (counts.get(r.winner) === PROBES) {
-      console.log(pc.green(`\nDone. ${PROBES} of ${PROBES} brand-new visitors now get ${r.winner}.`));
+    if (counts.get(winner) === PROBES) {
+      console.log(pc.green(`\nDone. ${PROBES} of ${PROBES} brand-new visitors now get ${winner}.`));
       return;
     }
     if (tries === 0) console.log(pc.dim('Waiting for Flagsmith to serve the change…'));
