@@ -1,16 +1,29 @@
 # GhostTraffic
 
-A/B test a landing page with AI personas when you don't have traffic yet. It runs as a real [Flagsmith Experiment](https://docs.flagsmith.com/experimentation/), and every visitor says *why* it clicked or left.
+**A/B test a landing page before you have traffic.** 200 AI visitors open the page, a real [Flagsmith Experiment](https://docs.flagsmith.com/experimentation/) decides which headline each one sees and counts the clicks, and every visitor says *why* it played or left. An agent then recommends a winner, and only a person can ship it.
 
 > **Read this first.** AI personas are not real players. GhostTraffic is the check you run *before* real users arrive, on the same flag that will serve them. It can tell you which version to start with and what people may object to. It cannot tell you your real conversion rate.
 
 Built for Toggle Wars (WeMakeDevs × Flagsmith), tracks 01 *Test Something Real* and 02 *AI Agents & Feature Flags*.
 
-**Demo video:** _link goes here_
+**Demo video:** [full walkthrough, 2:14](https://www.loom.com/share/82ed6f6d1a474d8fabcc450b473c76a6): the pages, the code, the log, Flagsmith's results, ending the experiment and the approval. There is also a [shorter cut, 1:44](https://www.loom.com/share/04f4b76ccd7847eaad61891211f9190e) with the pages and the results only. What the videos call "one more test" is not a second experiment: it is `npm run ship` checking what 20 brand-new visitors are served.
+
+## The result
+
+| A, control `win_crypto` | B, variation `no_wallet` |
+| :---: | :---: |
+| ![Version A of the page: Win crypto in real-time arcade tournaments](docs/a-win_crypto.png) | ![Version B of the page: Free arcade battles. No wallet needed](docs/b-no_wallet.png) |
+| 36 of 95 visitors played: **37.9%** | 58 of 110 visitors played: **52.7%** |
+
+- Flagsmith gives B a **96.0% chance to beat A**. The rule [written down before the run](#pre-registered-experiment) asked for at least 95%.
+- So B was rolled out to 100%, after a person approved it. Flagsmith then served it to 20 of 20 brand-new visitors.
+- **It is weak evidence.** Our own two-sided test gives p = 0.054, and Flagsmith's 95% interval for the lift runs from −5% to +83%. [How far to trust it](#how-far-to-trust-it).
 
 ## The problem
 
-[Push Ninja](https://pushninja.fun) is a live arcade game with players in 90+ countries but few daily users. At that volume an A/B test on the landing page would take months. So GhostTraffic brings the traffic: 200 made-up people, each with an age, a city, a device, a level of crypto experience and a mood, open this repository's landing page in a real browser, read what is on it, and decide to play, look at the prizes, or leave. It is a new page written in the game's style; it isn't the live page on pushninja.fun.
+[Push Ninja](https://pushninja.fun) is a live arcade game with players in 90+ countries but few daily users. Should its landing page lead with prizes, or with "no wallet needed"? Even a test that can only see a 19-point gap needs about 200 visitors, so asking real players first wasn't practical.
+
+GhostTraffic brings the visitors: 200 made-up people, each with an age, a city, a device, a level of crypto experience and personality traits. They open this repository's landing page in a real browser, read what is on it, and decide to play, look at the prizes, or leave. The page is new. It is written in the game's style, but it isn't the live page on pushninja.fun.
 
 ## How it works
 
@@ -69,60 +82,31 @@ The SDK is designed never to break a page, so it skips and drops events silently
 
 ### An agent that can recommend but not ship
 
-`npm run ship` reads the report and Flagsmith's own result (through the CLI), applies the pre-registered rule, and prints the recommendation and the evidence. Then it asks `Roll out <winner> to 100%? (y/N)`.
+`npm run ship` reads the report and Flagsmith's own result (through the CLI), applies the pre-registered rule, and prints the recommendation and the evidence. Then it asks a person. This is the real rollout, shortened:
+
+```
+Recommendation: roll out no_wallet  (run full200, 200 AI personas, 0 skipped)
+  Flagsmith: 96.0% chance that no_wallet beats win_crypto. Rule: at least 95.0% → met
+    58/110 vs 36/95 plays, lift +39% (95% interval −5% to +83%)
+  Being served now: win_crypto 20/20
+  Note: the local z-test disagrees. The pre-registered rule goes by Flagsmith.
+
+Roll out no_wallet to 100%? (y/N) y
+✓ Set hero_copy weights to no_wallet=100 in environment Production
+Done. 20 of 20 brand-new visitors now get no_wallet.
+```
 
 - Only `y`, typed by a person in a terminal, changes the flag. Piped input is refused.
-- It refuses while the experiment is still running, and refuses pilot or smoke data. If Flagsmith has no result yet, it stops instead of deciding; the local z-test is used only with `npm run ship -- --use-local-test`.
-- It applies the change with the Flagsmith CLI, then asks Flagsmith what 20 brand-new visitors are served and reports success only if all 20 get the winner. (The npm build of the CLI exits 0 even when it fails.)
+- It refuses while the experiment is still running, and refuses pilot or smoke data. If Flagsmith has no result yet, or the result can't be read, it stops instead of deciding. The local z-test is used only with `npm run ship -- --use-local-test`.
+- It applies the change with the Flagsmith CLI, then asks Flagsmith what 20 brand-new visitors are served and reports success only if all 20 get the winner. (The npm build of the CLI exits 0 even when it fails.) The CLI has its own confirmation; `ship` passes `--yes`, but only after the person's `y`.
 
-## Run it yourself
-
-You need Node 20.19+ (or 22.12+), a Flagsmith Cloud account and one AI key. [Gemini](https://aistudio.google.com/apikey) and [Mistral](https://console.mistral.ai/api-keys) have free ones; Anthropic works too.
-
-```bash
-npm install
-npx playwright install chromium
-cp .env.example .env
-```
-
-**1. Set up Flagsmith**
-
-1. Create a project with a Production environment.
-2. Environment Settings → Warehouse → Flagsmith → Enable, then "Send your first event". The first event can take a while to process, so do this early.
-3. Create the feature `hero_copy` with the value `win_crypto`. Add one variation with the value `no_wallet` **and the key `no_wallet`**. A variation without a key records no exposures. Switch the feature **on**.
-4. Create the metrics `play_clicked` and `prizes_clicked` (Occurrence, higher is better). The event names are case-sensitive.
-5. Create an experiment on `hero_copy`: **Rollout 100%**, Split evenly, `play_clicked` as the primary metric. It starts when you create it.
-
-**2. Fill in `.env`**
-
-```
-VITE_FLAGSMITH_ENV_KEY=   # client-side environment key
-GEMINI_API_KEY=           # or MISTRAL_API_KEY, or ANTHROPIC_API_KEY
-```
-
-**3. Run**
-
-```bash
-npm run dev       # the landing page, keep it running in its own terminal
-
-npm run pilot     # 20 personas, variants picked locally, no Flagsmith calls
-npm run smoke     # 5 real personas: check they appear in Flagsmith's Exposures panel
-npm run full      # 400 personas (this experiment: npm run full -- --n 200)
-npm run report    # stats, segments, themes and quotes → out/report-<runId>.md
-npm run ship      # approval-gated rollout, after you end the experiment
-```
-
-`npm run ship` needs the CLI bound to your project once: `npx @flagsmith/cli@2 init`.
-
-To look at either version without touching the experiment, open `http://localhost:5173/?dry=1&variant=win_crypto` or `...&variant=no_wallet`. Any other visit while the experiment runs is a real exposure and counts.
+An agent also did the setup: an AI coding agent created the flag, the variation, both metrics and the experiment with the Flagsmith CLI, after a person logged in.
 
 ## Results
 
-Run `full200`: 200 AI personas, seed 42, `gemini-3.5-flash-lite`, 29 Nov 2026, 19:03 to 19:17 IST. 200 valid, 0 skipped, 0 undelivered. Flagsmith's numbers are from 19:17 IST, after every visit and before the experiment was ended.
+Run `full200`: 200 AI personas, seed 42, `gemini-3.5-flash-lite`, 29 Nov 2026, 19:03 to 19:17 IST. 200 valid, 0 skipped, 0 undelivered. Flagsmith's numbers are from 19:17 IST and were unchanged when refreshed at 19:35, before the experiment was ended at 19:45.
 
-**By the pre-registered rule, start with B (`no_wallet`), but only just.** Flagsmith gives B a 96.0% chance to beat A on `play_clicked`. The rule asks for at least 95%.
-
-| | Flagsmith (source of truth, includes the 5 smoke-test visitors) | Local report (the 200-persona run only) |
+| | Flagsmith (source of truth) | Local report (the 200-persona run) |
 | --- | --- | --- |
 | A `win_crypto` | 36 of 95 played (37.9%) | 36 of 92 (39.1%) |
 | B `no_wallet` | 58 of 110 played (52.7%) | 57 of 108 (52.8%) |
@@ -131,18 +115,36 @@ Run `full200`: 200 AI personas, seed 42, `gemini-3.5-flash-lite`, 29 Nov 2026, 1
 | Guardrail `prizes_clicked` | 2 of 95 vs 4 of 110 (too few for a result) | 2 of 92 vs 3 of 108, p = 0.785 |
 | Visitors | 205 enrolled, 0 excluded | 92 vs 108 (sample ratio check p = 0.258) |
 
-The two totals reconcile exactly: Flagsmith has 95 and 110 because it also counts the 5 smoke-test visitors.
+Flagsmith's totals are the local ones plus the 5 smoke-test visitors. They match exactly.
 
-**How far to trust it.** Weak evidence, not a proven win:
+The raw data is on the [`run-data`](https://github.com/jaibhedia/flagsmith/tree/run-data/run-data) branch. To rebuild the local numbers, put `decisions-full200.jsonl` in `out/` and run `npm run report -- --run-id full200`. The numbers need no API key; only the grouping of reasons does.
 
-- The two tests land on opposite sides of their lines. Flagsmith's 96.0% is a one-sided chance; the local test is two-sided and gives p = 0.054, just above 0.05. Flagsmith's own interval for the lift includes zero. Both describe the same small edge: by Flagsmith's model, about a 4% chance that A is as good or better.
-- The pre-registered segment claim is not supported. The gain was +19.2 points for personas who never used crypto and +9.2 for everyone else, but the difference between them isn't significant (p = 0.473). The biggest gain was among people who had only heard of crypto (+20.3).
-- **Why people left.** The model grouped the reasons separately for each version, so the theme counts in the report below can't be compared between the two. Checked by keyword in the raw answers after the run (exploratory): 48 of 54 leavers on A mention crypto or a wallet, against 22 of 48 on B, as you'd expect when A's headline says "win crypto". Words like scam, sketchy or suspicious came up in 32 of 54 and 24 of 48, so the new headline didn't solve the trust problem.
-- These are AI personas. See the limitations below before using any number here.
+### How far to trust it
 
-**Rolled out.** The experiment was ended with the control kept at 19:45 IST. A person then typed `y` in `npm run ship`, and B went to 100%. Flagsmith served it to 20 of 20 brand-new visitors. The first attempt had aborted because the script didn't pass on the CLI's own confirmation; that is fixed in commit [b94d264](https://github.com/jaibhedia/flagsmith/commit/b94d264).
+Treat it as a reason to start with B, not as proof that B is better.
 
-**What changed after we saw this.** Before the run, `ship` took its recommendation from the local z-test. The pre-registered rule says Flagsmith's result decides and the z-test is only a fallback while Flagsmith is processing. Since the two disagreed, we fixed `ship` to follow the rule as written (commit [a31291d](https://github.com/jaibhedia/flagsmith/commit/a31291d)). The rule, the data and the analysis were not changed. Flagsmith's experiment page still says the original plan of 400 personas; it was cut to 200 before the run started, as the pre-registration says.
+- **The two tests land on opposite sides of the line.** Flagsmith's 96.0% is a one-sided chance. The local test is two-sided and gives p = 0.054, just above 0.05, and Flagsmith's own interval for the lift includes zero. By Flagsmith's model there is about a 4% chance that A is as good or better.
+- **The segment part of the hypothesis is not supported.** The gain was +19.2 points for personas who never used crypto and +9.2 for everyone else, but the difference between the two isn't significant (p = 0.473). The biggest gain was among people who had only heard of crypto (+20.3).
+- **Persona traits matter more than the headline.** See the limitations below.
+
+### Why people left
+
+Checked by keyword in the raw answers, after the run (exploratory):
+
+| Leavers whose reason mentions | A | B |
+| --- | ---: | ---: |
+| crypto or a wallet | 48 of 54 | 22 of 48 |
+| scam, sketchy, suspicious and similar | 32 of 54 | 24 of 48 |
+
+The first gap is what you'd expect when A's headline says "win crypto". The second shows that the new headline didn't solve the trust problem. The themes in the full report were grouped by the model separately for each version, so don't compare their counts between A and B.
+
+### What changed after the run
+
+- **`ship` now follows the rule.** It first took its recommendation from the local z-test. The pre-registered rule says Flagsmith's result decides, and the z-test only if Flagsmith is still processing. The two disagreed, so we fixed `ship` ([a31291d](https://github.com/jaibhedia/flagsmith/commit/a31291d)) and made it stop when there is no result ([96e89bf](https://github.com/jaibhedia/flagsmith/commit/96e89bf)).
+- **The first approval didn't go through.** The CLI asked for its own confirmation and aborted, which you can see in the full video. Fixed in [b94d264](https://github.com/jaibhedia/flagsmith/commit/b94d264); the second approval rolled B out.
+- **Corrections to this README.** An earlier version said distrust of crypto ads was the top reason to leave on both versions, which the raw answers don't support. It also said a normal A/B test "would take months", which we had no traffic data for.
+- **After submissions closed** (20:00 IST) this README was rewritten for clarity, with the screenshots and video links added, and the raw data went on its own branch. The pre-registration, the numbers and the code did not change.
+- Flagsmith's experiment page still says the original plan of 400 personas. It was cut to 200 before the run started, as the pre-registration says.
 
 <details>
 <summary>The full local report for run <code>full200</code>, with the reasons people gave</summary>
@@ -210,6 +212,47 @@ Biggest gain for B: heard of crypto (+20.3 points). Never used crypto +19.2 poin
 - **Persona traits shape the answer.** The generator (set in the plan, before the run) gives some personas the trait `skeptical of "win money" ads`, which goes against A's headline. 58 personas have it, 25 on A and 33 on B, and 1 and 6 of them played. Without them the gap is similar (A 35 of 67, 52%; B 51 of 75, 68%), so this trait doesn't explain it. But traits matter more than the headline: personas who are "competitive" or "love leaderboards" played about 80% of the time on both versions. Looking at the data after the run (exploratory, not pre-registered), B's gain came from everyone else (A 2 of 49, B 18 of 59). Nothing here adjusts for that.
 - **Segments are small.** The pre-registered comparison is never-used-crypto against everyone else. Finer splits are descriptive only.
 
+## Run it yourself
+
+You need Node 20.19+ (or 22.12+), a Flagsmith Cloud account and one AI key. [Gemini](https://aistudio.google.com/apikey) and [Mistral](https://console.mistral.ai/api-keys) have free ones; Anthropic works too.
+
+```bash
+npm install
+npx playwright install chromium
+cp .env.example .env
+```
+
+**1. Set up Flagsmith**
+
+1. Create a project with a Production environment.
+2. Environment Settings → Warehouse → Flagsmith → Enable, then "Send your first event". The first event can take a while to process, so do this early.
+3. Create the feature `hero_copy` with the value `win_crypto`. Add one variation with the value `no_wallet` **and the key `no_wallet`**. A variation without a key records no exposures. Switch the feature **on**.
+4. Create the metrics `play_clicked` and `prizes_clicked` (Occurrence, higher is better). The event names are case-sensitive.
+5. Create an experiment on `hero_copy`: **Rollout 100%**, Split evenly, `play_clicked` as the primary metric and `prizes_clicked` as the second. Start it.
+
+**2. Fill in `.env`**
+
+```
+VITE_FLAGSMITH_ENV_KEY=   # client-side environment key
+GEMINI_API_KEY=           # or MISTRAL_API_KEY, or ANTHROPIC_API_KEY
+```
+
+**3. Run**
+
+```bash
+npm run dev       # the landing page, keep it running in its own terminal
+
+npm run pilot     # 20 personas, variants picked locally, no Flagsmith calls
+npm run smoke     # 5 real personas: check they appear in Flagsmith's Exposures panel
+npm run full      # 400 personas (this experiment: npm run full -- --n 200)
+npm run report    # stats, segments, themes and quotes → out/report-<runId>.md
+npm run ship      # approval-gated rollout, after you end the experiment
+```
+
+`npm run ship` uses the Flagsmith CLI. The `flagsmith.json` in this repository points at our project, so log in and point it at yours once: `npx @flagsmith/cli@2 login`, then `npx @flagsmith/cli@2 init`.
+
+To look at either version without touching the experiment, open `http://localhost:5173/?dry=1&variant=win_crypto` or `...&variant=no_wallet`. Any other visit while the experiment runs is a real exposure and counts.
+
 ## What's where
 
 | File | |
@@ -221,4 +264,6 @@ Biggest gain for B: heard of crypto (+20.3 points). Never used crypto +19.2 poin
 | [src/runner/run.ts](src/runner/run.ts) | Playwright loop, live log, delivery checks, resume |
 | [src/runner/report.ts](src/runner/report.ts) | Wilson intervals, z-test, segments, reason themes |
 | [src/runner/ship.ts](src/runner/ship.ts) | Approval-gated rollout |
+| [docs/](docs/) | Screenshots of the two versions |
+| [`run-data` branch](https://github.com/jaibhedia/flagsmith/tree/run-data/run-data) | Raw decisions, logs and reports of the runs |
 | [PRD.md](PRD.md) | The plan this was built from |
