@@ -10,7 +10,7 @@ Built for Toggle Wars (WeMakeDevs × Flagsmith), tracks 01 *Test Something Real*
 
 ## The problem
 
-[Push Ninja](https://pushninja.fun) is a live arcade game with players in 90+ countries but few daily users. At that volume an A/B test on the landing page would take months. So GhostTraffic brings the traffic: 200 made-up people, each with an age, a city, a device, a level of crypto experience and a mood, open the real page in a real browser, read what is on it, and decide to play, look at the prizes, or leave.
+[Push Ninja](https://pushninja.fun) is a live arcade game with players in 90+ countries but few daily users. At that volume an A/B test on the landing page would take months. So GhostTraffic brings the traffic: 200 made-up people, each with an age, a city, a device, a level of crypto experience and a mood, open this repository's landing page in a real browser, read what is on it, and decide to play, look at the prizes, or leave. It is a new page written in the game's style; it isn't the live page on pushninja.fun.
 
 ## How it works
 
@@ -69,7 +69,7 @@ The SDK is designed never to break a page, so it skips and drops events silently
 
 ### An agent that can recommend but not ship
 
-`npm run ship` reads the report and prints its recommendation and the evidence. Then it asks `Roll out <winner> to 100%? (y/N)`.
+`npm run ship` reads the report and Flagsmith's own result (through the CLI), applies the pre-registered rule, and prints the recommendation and the evidence. Then it asks `Roll out <winner> to 100%? (y/N)`.
 
 - Only `y`, typed by a person in a terminal, changes the flag. Piped input is refused.
 - It refuses while the experiment is still running, and refuses pilot or smoke data.
@@ -118,9 +118,86 @@ To look at either version without touching the experiment, open `http://localhos
 
 ## Results
 
-_Not run yet. Paste `out/report-<runId>.md` here after the full run, next to the Flagsmith results._
+Run `full200`: 200 AI personas, seed 42, `gemini-3.5-flash-lite`, 29 Nov 2026, 19:03 to 19:17 IST. 200 valid, 0 skipped, 0 undelivered. Flagsmith's numbers are from 19:17 IST, after every visit and before the experiment was ended.
 
-Flagsmith's totals include the 5 smoke personas, which the local report does not.
+**By the pre-registered rule, start with B (`no_wallet`), but only just.** Flagsmith gives B a 96.0% chance to beat A on `play_clicked`. The rule asks for at least 95%.
+
+| | Flagsmith (source of truth, includes the 5 smoke-test visitors) | Local report (the 200-persona run only) |
+| --- | --- | --- |
+| A `win_crypto` | 36 of 95 played (37.9%) | 36 of 92 (39.1%) |
+| B `no_wallet` | 58 of 110 played (52.7%) | 57 of 108 (52.8%) |
+| Difference | lift +39% (95% interval −5% to +83%) | +13.6 points (+34.9%), z-test p = 0.054 |
+| Chance that B beats A | **96.0%** | not computed |
+| Guardrail `prizes_clicked` | 2 of 95 vs 4 of 110 (too few for a result) | 2 of 92 vs 3 of 108, p = 0.785 |
+| Visitors | 205 enrolled, 0 excluded | 92 vs 108 (sample ratio check p = 0.258) |
+
+The two totals reconcile exactly: Flagsmith has 95 and 110 because it also counts the 5 smoke-test visitors.
+
+**How far to trust it.** Weak evidence, not a proven win:
+
+- The two tests land on opposite sides of their lines. Flagsmith's 96.0% is a one-sided chance; the local test is two-sided and gives p = 0.054, just above 0.05. Flagsmith's own interval for the lift includes zero. Both describe the same small edge: by Flagsmith's model, about a 4% chance that A is as good or better.
+- The pre-registered segment claim is not supported. The gain was +19.2 points for personas who never used crypto and +9.2 for everyone else, but the difference between them isn't significant (p = 0.473). The biggest gain was among people who had only heard of crypto (+20.3).
+- Distrust of crypto ads was the most common reason to leave in both versions (18 of 54 leavers in A, 28 of 48 in B). "No wallet needed" didn't solve the trust problem, and the next thing to test is the wording around prizes.
+- These are AI personas. See the limitations below before using any number here.
+
+**What changed after we saw this.** Before the run, `ship` took its recommendation from the local z-test. The pre-registered rule says Flagsmith's result decides and the z-test is only a fallback while Flagsmith is processing. Since the two disagreed, we fixed `ship` to follow the rule as written (commit [a31291d](https://github.com/jaibhedia/flagsmith/commit/a31291d)). The rule, the data and the analysis were not changed. Flagsmith's experiment page still says the original plan of 400 personas; it was cut to 200 before the run started, as the pre-registration says.
+
+<details>
+<summary>The full local report for run <code>full200</code>, with the reasons people gave</summary>
+
+The local report uses a two-sided z-test, so its headline says "no significant difference". The pre-registered rule goes by Flagsmith's result above.
+
+**No significant difference: keep `win_crypto`.**
+
+Play rate: A 39.1%, B 52.8%. Difference +13.6 points (+34.9% relative), two-proportion z-test p = 0.054.
+
+| Version | n | Plays | Play rate | 95% CI | Prizes | Skipped |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A win_crypto | 92 | 36 | 39.1% | 29.8% to 49.3% | 2/92 (2.2%) | 0 |
+| B no_wallet | 108 | 57 | 52.8% | 43.4% to 61.9% | 3/108 (2.8%) | 0 |
+
+Run `full200`: 200 valid decisions from 200 personas, 0 skipped, model `gemini-3.5-flash-lite`. Traffic split 92 to 108 (sample ratio check p = 0.258). Guardrail `prizes_clicked`: A 2.2%, B 2.8% (p = 0.785).
+
+This is the local analysis. The pre-registered rule goes by Flagsmith’s own result; this z-test decides only if Flagsmith is still processing.
+
+#### By crypto experience
+
+| Crypto experience | A plays | B plays | Gain for B |
+| --- | ---: | ---: | ---: |
+| never used crypto | 18/45 (40.0%) | 29/49 (59.2%) | +19.2 pts |
+| heard of crypto | 9/21 (42.9%) | 12/19 (63.2%) | +20.3 pts |
+| owns a crypto wallet | 6/17 (35.3%) | 10/28 (35.7%) | +0.4 pts |
+| active crypto trader | 3/9 (33.3%) | 6/12 (50.0%) | +16.7 pts |
+
+Biggest gain for B: heard of crypto (+20.3 points). Never used crypto +19.2 points vs everyone else +9.2 points (difference: p = 0.473).
+
+#### Why they did it
+
+**A win_crypto**
+
+- 36 clicked Play: Love leaderboards and competitive tournaments (14); Competitive and want to play immediately (12); Bored waiting in a queue (8)
+- 2 clicked Prizes: Check prizes before trusting (2)
+- 54 left: Suspicious crypto scam ads (18); No time during break or commute (16); Privacy and data concerns (13)
+
+> "I love leaderboards and competing against people worldwide, so I want to jump right into the arcade tournament." João, 25, Recife, heard of crypto (clicked Play)
+>
+> "I trade crypto actively, so I want to check the actual prize pool before trusting this." Ayesha, 27, Faisalabad, active crypto trader (clicked Prizes)
+>
+> "Looks like another sketchy get-rich-quick ad. I am not falling for this crypto nonsense." Rahul, 35, Hyderabad, never used crypto (left)
+
+**B no_wallet**
+
+- 57 clicked Play: Short break or waiting and wants instant play (19); No crypto wallet or downloads required (16); Loves leaderboards and competitive arcade battles (16)
+- 3 clicked Prizes: Check leaderboard rewards and prizes (3)
+- 48 left: Distrust of sketchy scam and crypto ads (28); Privacy concerns on browser games (11); Too busy working or commuting (5)
+
+> "I am on a short work break, love competing, and it lets me jump straight into arcade battles without any crypto hassle." Ashley, 27, Chicago, never used crypto (clicked Play)
+>
+> "I am skeptical of ads, but I want to check the leaderboard prizes before playing." Ngozi, 38, Ibadan, owns a crypto wallet (clicked Prizes)
+>
+> "I am very skeptical of random win-money ads and don't trust browser games asking about wallets." Yasmin, 42, Alexandria, owns a crypto wallet (left)
+
+</details>
 
 ## Limitations
 
