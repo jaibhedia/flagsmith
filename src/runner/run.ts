@@ -82,6 +82,7 @@ async function visit(browser: Browser, persona: Persona, opts: Options): Promise
     reason: null,
     ms: 0,
     skipped: true,
+    model: llmModel(),
     dry: opts.dry,
     delivered: opts.dry ? null : false,
   };

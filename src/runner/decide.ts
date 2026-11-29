@@ -20,6 +20,7 @@ export interface Row {
   reason: string | null;
   ms: number;
   skipped: boolean;
+  model: string;
   /** Pilot data: the page assigned the variant, Flagsmith was not involved. */
   dry: boolean;
   /** Flagsmith accepted this visitor's exposure and, if they clicked, the click. Null in dry mode. */
@@ -39,7 +40,7 @@ function getClient(): Anthropic {
   // A blank ANTHROPIC_API_KEY= line in .env must not shadow other credentials.
   if (!process.env.ANTHROPIC_API_KEY?.trim()) delete process.env.ANTHROPIC_API_KEY;
   // Ten personas decide at once, so ride out rate limits instead of losing a visitor to a 429.
-  client ??= new Anthropic({ maxRetries: 8, timeout: 60_000 });
+  client ??= new Anthropic({ maxRetries: 8 });
   return client;
 }
 
@@ -55,16 +56,19 @@ interface Request {
 /** The only function that knows which LLM provider is in use. Returns the raw reply text. */
 export async function complete(req: Request): Promise<string> {
   try {
-    const res = await getClient().messages.create({
+    // Haiku 5.5 thinks by default and thinking counts toward max_tokens, so a short cap would be spent
+    // before any JSON: turn it off. Larger models refuse that, so they get room to think instead.
+    const noThinking = !req.think && /haiku/.test(llmModel());
+    const body = {
       model: llmModel(),
-      max_tokens: req.maxTokens,
+      max_tokens: req.think || noThinking ? req.maxTokens : 4000,
       system: req.system,
-      messages: [{ role: 'user', content: req.user }],
-      output_config: { format: { type: 'json_schema', schema: req.schema } },
-      // Haiku 5.5 thinks by default and thinking counts toward max_tokens, so a short cap would be
-      // spent before any JSON. It also rejects `temperature`, so the default sampling is used.
-      ...(req.think ? {} : { thinking: { type: 'disabled' as const } }),
-    });
+      messages: [{ role: 'user' as const, content: req.user }],
+      output_config: { format: { type: 'json_schema' as const, schema: req.schema } },
+      ...(noThinking ? { thinking: { type: 'disabled' as const } } : {}),
+      // No temperature: the current Claude API rejects sampling parameters.
+    };
+    const res = await getClient().messages.create(body, { timeout: req.think ? 180_000 : 30_000 });
     if (res.stop_reason === 'refusal') return '';
     return res.content.map((block) => (block.type === 'text' ? block.text : '')).join('');
   } catch (e) {
