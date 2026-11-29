@@ -1,0 +1,28 @@
+{
+  "runId": "full200",
+  "dry": false,
+  "valid": 200,
+  "skipped": 0,
+  "rates": {
+    "win_crypto": {
+      "n": 92,
+      "plays": 36,
+      "rate": 0.391304347826087,
+      "low": 0.297856232013925,
+      "high": 0.4934658092670731
+    },
+    "no_wallet": {
+      "n": 108,
+      "plays": 57,
+      "rate": 0.5277777777777778,
+      "low": 0.4342966734144789,
+      "high": 0.6193506954594209
+    }
+  },
+  "liftPoints": 13.647342995169081,
+  "liftRelative": 0.3487654320987654,
+  "p": 0.053784192283082004,
+  "significant": false,
+  "winner": "win_crypto",
+  "topReason": "Love leaderboards and competitive tournaments"
+}
