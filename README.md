@@ -37,7 +37,7 @@ Committed to this repository before the full run.
 | | |
 | --- | --- |
 | **Question** | Should the landing page lead with prizes, or with "no wallet needed"? |
-| **Flag** | `hero_copy`, a multivariate string flag |
+| **Flag** | `hero_copy`, a multivariate string flag, in the Production environment. Flagsmith experiment 3006, 100% rollout, 50/50 split. |
 | **A, control** `win_crypto` | **Win crypto in real-time arcade tournaments.** Compete live against players in 90+ countries. |
 | **B, variation** `no_wallet` | **Free arcade battles. No wallet needed.** Play as a guest in seconds. Connect a wallet only if you want prizes. |
 | **What differs** | The headline and subheadline. Everything else on the page is identical. |
@@ -46,8 +46,9 @@ Committed to this repository before the full run.
 | **Hypothesis** | B raises the Play-click rate compared with A, and the gain is biggest among personas who have never used crypto. |
 | **Decision rule** | Roll B out to 100% if Flagsmith shows B ahead on `play_clicked` with significance (at least a 95% chance to beat control). Otherwise keep A. If Flagsmith is still processing at the deadline, use the local two-proportion z-test (p < 0.05) and say so. |
 | **Sample** | 400 personas, seed 42, about 200 per arm. Detects roughly a 15-point gap (30% to 45%) at 80% power and α = 0.05. |
-| **Model** | `claude-haiku-5-5`, thinking off, default sampling (this model does not accept a temperature), 120 output tokens, one retry at 400 if the reply is unusable |
+| **Model** | `gemini-3.5-flash-lite` on the Gemini API's free tier, temperature 0.7, minimal thinking, up to 1,500 output tokens, one retry if the reply is unusable. (The plan named `claude-haiku-5-5`; it was switched before any data was collected.) |
 | **Excluded** | Personas whose decision failed twice are skipped, left out of the local numbers, and counted in the report. |
+| **Before the full run** | A 20-persona pilot with no Flagsmith calls, and a 5-persona smoke test (seed 7) on the live experiment at 18:26 IST. Neither changed the copy or the prompt. |
 
 ## How Flagsmith is used
 
