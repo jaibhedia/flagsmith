@@ -39,8 +39,11 @@ function guestId(): string {
 
 /** The SDK rejects with Errors, API response bodies or raw network events. */
 function describe(e: unknown): string {
-  if (e instanceof Error && e.message !== '[object Object]') return e.message;
-  if (e instanceof Error) return 'the Flagsmith API refused the request. Is VITE_FLAGSMITH_ENV_KEY correct?';
+  // A wrong environment key comes back as an empty 404.
+  if (e instanceof Error && /API Response: 40[134]|\[object Object\]/.test(e.message)) {
+    return 'the Flagsmith API refused the request. Is VITE_FLAGSMITH_ENV_KEY correct?';
+  }
+  if (e instanceof Error) return e.message;
   if (e instanceof Event) return 'network error, could not reach the Flagsmith API';
   if (typeof e === 'object' && e !== null && 'detail' in e) return String(e.detail);
   return typeof e === 'string' ? e : JSON.stringify(e);
