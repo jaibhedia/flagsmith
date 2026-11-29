@@ -140,6 +140,8 @@ The two totals reconcile exactly: Flagsmith has 95 and 110 because it also count
 - **Why people left.** The model grouped the reasons separately for each version, so the theme counts in the report below can't be compared between the two. Checked by keyword in the raw answers after the run (exploratory): 48 of 54 leavers on A mention crypto or a wallet, against 22 of 48 on B, as you'd expect when A's headline says "win crypto". Words like scam, sketchy or suspicious came up in 32 of 54 and 24 of 48, so the new headline didn't solve the trust problem.
 - These are AI personas. See the limitations below before using any number here.
 
+**Rolled out.** The experiment was ended with the control kept at 19:45 IST. A person then typed `y` in `npm run ship`, and B went to 100%. Flagsmith served it to 20 of 20 brand-new visitors. The first attempt had aborted because the script didn't pass on the CLI's own confirmation; that is fixed in commit [b94d264](https://github.com/jaibhedia/flagsmith/commit/b94d264).
+
 **What changed after we saw this.** Before the run, `ship` took its recommendation from the local z-test. The pre-registered rule says Flagsmith's result decides and the z-test is only a fallback while Flagsmith is processing. Since the two disagreed, we fixed `ship` to follow the rule as written (commit [a31291d](https://github.com/jaibhedia/flagsmith/commit/a31291d)). The rule, the data and the analysis were not changed. Flagsmith's experiment page still says the original plan of 400 personas; it was cut to 200 before the run started, as the pre-registration says.
 
 <details>
