@@ -198,7 +198,8 @@ async function main() {
 
   const [command, prefix] = cli();
   const weight = winner === VARIATION ? 100 : 0;
-  const args = ['flag', 'update', FLAG, '--weight', `${VARIATION}=${weight}`, '--environment', envKey];
+  // --yes: the person's y above is the approval; without it the CLI asks again and aborts.
+  const args = ['flag', 'update', FLAG, '--weight', `${VARIATION}=${weight}`, '--yes', '--environment', envKey];
   console.log(pc.dim(`$ flagsmith ${args.slice(0, -1).join(' ')} <environment key>`));
   spawnSync(command, [...prefix, ...args], { stdio: 'inherit' });
 
