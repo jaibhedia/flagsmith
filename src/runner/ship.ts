@@ -136,6 +136,14 @@ async function main() {
   } catch (e) {
     return stopWith((e as Error).message);
   }
+  // No result yet usually means Flagsmith is still processing. Don't let that silently pick a winner.
+  if (!verdict && !process.argv.includes('--use-local-test')) {
+    stopWith(
+      'Flagsmith has no result for this experiment yet, so nothing was decided and nothing was changed.\n' +
+        'Wait a few minutes and run "npm run ship" again. If it is still processing at the deadline, the\n' +
+        'pre-registered fallback is the local z-test: npm run ship -- --use-local-test',
+    );
+  }
   const rateOf = (arm: { n: number; plays: number }) => (arm.n ? arm.plays / arm.n : 0);
   const winner = verdict
     ? verdict.chance >= RULE && rateOf(verdict.variation) > rateOf(verdict.control)
