@@ -88,7 +88,9 @@ function flagsmithVerdict(envKey: string): Verdict | null {
       const why = (run.stderr || text || run.error?.message || 'no output').trim().slice(0, 200);
       throw new Error(`Could not read Flagsmith's results (${why}).\nCheck that the Flagsmith CLI is logged in: npx @flagsmith/cli@2 login. Nothing was changed.`);
     }
-    return JSON.parse(text.slice(start)) as T;
+    const reply = JSON.parse(text.slice(start)) as T & { detail?: unknown };
+    if (reply.detail) throw new Error(`Could not read Flagsmith's results (${String(reply.detail)}). Nothing was changed.`);
+    return reply;
   };
   interface Experiment {
     id: number;

@@ -72,7 +72,7 @@ The SDK is designed never to break a page, so it skips and drops events silently
 `npm run ship` reads the report and Flagsmith's own result (through the CLI), applies the pre-registered rule, and prints the recommendation and the evidence. Then it asks `Roll out <winner> to 100%? (y/N)`.
 
 - Only `y`, typed by a person in a terminal, changes the flag. Piped input is refused.
-- It refuses while the experiment is still running, and refuses pilot or smoke data.
+- It refuses while the experiment is still running, and refuses pilot or smoke data. If Flagsmith has no result yet, it stops instead of deciding; the local z-test is used only with `npm run ship -- --use-local-test`.
 - It applies the change with the Flagsmith CLI, then asks Flagsmith what 20 brand-new visitors are served and reports success only if all 20 get the winner. (The npm build of the CLI exits 0 even when it fails.)
 
 ## Run it yourself
@@ -137,7 +137,7 @@ The two totals reconcile exactly: Flagsmith has 95 and 110 because it also count
 
 - The two tests land on opposite sides of their lines. Flagsmith's 96.0% is a one-sided chance; the local test is two-sided and gives p = 0.054, just above 0.05. Flagsmith's own interval for the lift includes zero. Both describe the same small edge: by Flagsmith's model, about a 4% chance that A is as good or better.
 - The pre-registered segment claim is not supported. The gain was +19.2 points for personas who never used crypto and +9.2 for everyone else, but the difference between them isn't significant (p = 0.473). The biggest gain was among people who had only heard of crypto (+20.3).
-- Distrust of crypto ads was the most common reason to leave in both versions (18 of 54 leavers in A, 28 of 48 in B). "No wallet needed" didn't solve the trust problem, and the next thing to test is the wording around prizes.
+- **Why people left.** The model grouped the reasons separately for each version, so the theme counts in the report below can't be compared between the two. Checked by keyword in the raw answers after the run (exploratory): 48 of 54 leavers on A mention crypto or a wallet, against 22 of 48 on B, as you'd expect when A's headline says "win crypto". Words like scam, sketchy or suspicious came up in 32 of 54 and 24 of 48, so the new headline didn't solve the trust problem.
 - These are AI personas. See the limitations below before using any number here.
 
 **What changed after we saw this.** Before the run, `ship` took its recommendation from the local z-test. The pre-registered rule says Flagsmith's result decides and the z-test is only a fallback while Flagsmith is processing. Since the two disagreed, we fixed `ship` to follow the rule as written (commit [a31291d](https://github.com/jaibhedia/flagsmith/commit/a31291d)). The rule, the data and the analysis were not changed. Flagsmith's experiment page still says the original plan of 400 personas; it was cut to 200 before the run started, as the pre-registration says.
@@ -205,6 +205,7 @@ Biggest gain for B: heard of crypto (+20.3 points). Never used crypto +19.2 poin
 - **They read, they don't look.** The model gets the page's visible text. Layout, colour, load time and art play no part.
 - **One model, one prompt.** All 200 decisions share the biases of one model. Different people here means different persona cards, so the sample is less independent than 200 humans, and p-values are optimistic.
 - **One action each.** A persona plays, opens the prizes or leaves. A version that gets more people to play leaves fewer to click prizes, so read the guardrail with that in mind.
+- **Persona traits shape the answer.** The generator (set in the plan, before the run) gives some personas the trait `skeptical of "win money" ads`, which goes against A's headline. 58 personas have it, 25 on A and 33 on B, and 1 and 6 of them played. Without them the gap is similar (A 35 of 67, 52%; B 51 of 75, 68%), so this trait doesn't explain it. But traits matter more than the headline: personas who are "competitive" or "love leaderboards" played about 80% of the time on both versions. Looking at the data after the run (exploratory, not pre-registered), B's gain came from everyone else (A 2 of 49, B 18 of 59). Nothing here adjusts for that.
 - **Segments are small.** The pre-registered comparison is never-used-crypto against everyone else. Finer splits are descriptive only.
 
 ## What's where
